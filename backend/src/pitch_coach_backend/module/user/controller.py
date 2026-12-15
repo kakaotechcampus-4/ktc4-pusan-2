@@ -15,7 +15,11 @@ from pitch_coach_backend.module.pitch.service.pitch import (
     reserve_user_pitch_deletions,
 )
 from pitch_coach_backend.module.user import service
-from pitch_coach_backend.module.user.dto import UserResponse, UserSettingsUpdate
+from pitch_coach_backend.module.user.dto import (
+    UserConsentRequest,
+    UserResponse,
+    UserSettingsUpdate,
+)
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -32,6 +36,20 @@ def read_me(current_user: CurrentUser) -> UserResponse:
     return current_user
 
 
+@router.post("/me/consents", response_model=UserResponse, summary="로그인 후 동의")
+def submit_consents(
+    current_user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    body: UserConsentRequest,
+) -> UserResponse:
+    return service.save_consents(
+        db,
+        current_user,
+        privacy_consent_version=body.privacy_consent_version,
+        chat_view_consent=body.chat_view_consent,
+    )
+
+
 @router.patch("/me", response_model=UserResponse, summary="내 설정 바꾸기")
 def update_me(
     current_user: CurrentUser,
@@ -44,6 +62,7 @@ def update_me(
         current_user,
         raw_data_consent=body.raw_data_consent,
         test_consent_version=body.test_consent_version,
+        chat_view_consent=body.chat_view_consent,
     )
 
 

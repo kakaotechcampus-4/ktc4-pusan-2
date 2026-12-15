@@ -206,6 +206,17 @@ def take_status(db: Session, take_id: uuid.UUID) -> str | None:
     return db.scalar(select(Take.status).where(Take.id == take_id))
 
 
+def take_view_consented(db: Session, take_id: uuid.UUID) -> bool:
+    return bool(
+        db.scalar(
+            select(User.privacy_consent_at.is_not(None))
+            .join(Pitch, Pitch.user_id == User.id)
+            .join(Take, Take.pitch_id == Pitch.id)
+            .where(Take.id == take_id)
+        )
+    )
+
+
 def live_segments(
     db: Session, take_id: uuid.UUID, *, after_seq: int, limit: int
 ) -> list[dict[str, Any]]:
@@ -582,7 +593,11 @@ def chat_diagnostics(
     offset: int,
 ) -> list[ChatDiagnostic]:
     """진단 기록을 최신부터. 다음 쪽이 있는지 보려고 한 행 더 읽는다."""
-    stmt = select(ChatDiagnostic)
+    stmt = (
+        select(ChatDiagnostic)
+        .join(User, User.id == ChatDiagnostic.user_id)
+        .where(User.chat_view_consent.is_(True))
+    )
     if run_id is not None:
         stmt = stmt.where(ChatDiagnostic.run_id == run_id)
     if conversation_id is not None:

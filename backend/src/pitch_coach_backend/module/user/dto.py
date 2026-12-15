@@ -18,9 +18,17 @@ class UserResponse(BaseModel):
     # 사용자 테스트 참여 동의. 동의하지 않았으면 둘 다 null 이다
     test_consent_at: datetime | None
     test_consent_version: int | None
+    privacy_consent_at: datetime | None
+    privacy_consent_version: int | None
+    chat_view_consent: bool
     # First Take 튜토리얼 리포트를 받은 시각. 계정당 한 번이고 받지 않았으면 null 이다.
     # FE 홈이 튜토리얼을 아직 권할지 가린다 (샘플 발표를 지워도 남는다)
     tutorial_report_at: datetime | None
+
+
+class UserConsentRequest(BaseModel):
+    privacy_consent_version: Annotated[int, Field(strict=True, ge=1, le=INT4_MAX)]
+    chat_view_consent: bool
 
 
 class UserSettingsUpdate(BaseModel):
@@ -29,3 +37,4 @@ class UserSettingsUpdate(BaseModel):
     raw_data_consent: bool | None = None
     # 동의한 안내문 버전. 철회는 받지 않는다
     test_consent_version: Annotated[int, Field(strict=True, ge=1, le=INT4_MAX)] | None = None
+    chat_view_consent: bool | None = None

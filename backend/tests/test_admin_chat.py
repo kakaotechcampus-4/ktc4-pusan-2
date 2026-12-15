@@ -24,7 +24,7 @@ def admin_console(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _user(db: Session) -> User:
-    user = User(email=f"{uuid.uuid4()}@example.com", name="사용자")
+    user = User(email=f"{uuid.uuid4()}@example.com", name="사용자", chat_view_consent=True)
     db.add(user)
     db.flush()
     return user
@@ -180,3 +180,17 @@ def test_chat_diagnostics_need_exactly_one_target(client: TestClient, query: str
 @pytest.mark.parametrize("path", ["/admin/api/chat/days", "/admin/api/chat/diagnostics"])
 def test_chat_admin_api_needs_admin_login(client: TestClient, path: str) -> None:
     assert client.get(path).status_code == 401
+
+
+def test_chat_diagnostics_hide_users_without_consent(
+    client: TestClient, db_session: Session
+) -> None:
+    user = _user(db_session)
+    user.chat_view_consent = False
+    conversation = ChatConversation(user_id=user.id, title="질문")
+    db_session.add(conversation)
+    db_session.flush()
+    _diagnostic(db_session, conversation, uuid.uuid4(), 1)
+
+    path = f"/admin/api/chat/diagnostics?conversation_id={conversation.id}"
+    assert client.get(path, auth=ADMIN).json()["items"] == []

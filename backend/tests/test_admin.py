@@ -42,7 +42,12 @@ def admin_account(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _user(db: Session, name: str) -> User:
-    user = User(email=f"{uuid.uuid4()}@example.com", name=name)
+    user = User(
+        email=f"{uuid.uuid4()}@example.com",
+        name=name,
+        privacy_consent_at=datetime.now(UTC),
+        privacy_consent_version=1,
+    )
     db.add(user)
     db.flush()
     return user
@@ -807,3 +812,44 @@ def test_practice_time_longer_than_a_take_can_run_is_cut_to_that_length(
     assert stats["total_sec"] == pytest.approx(2 * 60 + 3600)
     assert user["total_practice_sec"] == pytest.approx(2 * 60 + 3600)
     assert max(take["elapsed_sec"] for take in takes) == pytest.approx(3600)
+
+
+@pytest.mark.usefixtures("admin_account")
+def test_take_content_is_empty_without_privacy_consent(
+    client: TestClient, db_session: Session
+) -> None:
+    user = _user(db_session, "미동의")
+    user.privacy_consent_at = user.privacy_consent_version = None
+    take = _take(db_session, _pitch(db_session, user), 1)
+    db_session.add(
+        ScriptSlide(script_version_id=take.script_version_id, slide_number=1, full_content="첫 장")
+    )
+    db_session.add(TakeMetricSecond(take_id=take.id, t_ms=1_000, stt_status="ok"))
+    db_session.add(TakeAIResults(take_id=take.id, kind="TAKE_RESULT", payload={}, meta={}))
+    db_session.add(
+        TakeTranscriptSegment(
+            take_id=take.id,
+            seq=1,
+            stt_session_no=1,
+            start_ms=0,
+            end_ms=1000,
+            transcript="안녕하세요",
+            confidence=0.9,
+            speech_final=True,
+            words=[],
+        )
+    )
+    db_session.flush()
+
+    def get(name: str):
+        response = client.get(f"/admin/api/takes/{take.id}/{name}", auth=ADMIN)
+        assert response.status_code == 200
+        return response.json()
+
+    live = get("live")
+    assert (live["segments"], live["seconds"]) == ([], [])
+    assert get("script") == []
+    assert get("results")["ai_results"] == []
+    assert get("inputs")["segments"] == []
+    export = get("export")
+    assert (export["metric_second_count"], export["request"], export["results"]) == (0, None, {})

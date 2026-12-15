@@ -143,6 +143,8 @@ def get_take_live(
     status = repository.take_status(db, take_id)
     if status is None:
         raise NonExistentTake()
+    if not repository.take_view_consented(db, take_id):
+        return AdminTakeLive(status=status, segments=[], seconds=[], slide_events=[])
     segments = repository.live_segments(db, take_id, after_seq=after_seq, limit=LIVE_LIMIT)
     seconds = repository.live_seconds(db, take_id, after_t_ms=after_t_ms, limit=LIVE_LIMIT)
     return AdminTakeLive(
@@ -156,12 +158,16 @@ def get_take_live(
 def get_take_script(db: Session, take_id: uuid.UUID) -> list[AdminScriptSlide]:
     if repository.take_status(db, take_id) is None:
         raise NonExistentTake()
+    if not repository.take_view_consented(db, take_id):
+        return []
     return [AdminScriptSlide(**row) for row in repository.take_script_slides(db, take_id)]
 
 
 def get_take_results(db: Session, take_id: uuid.UUID) -> AdminTakeResults:
     if repository.take_status(db, take_id) is None:
         raise NonExistentTake()
+    if not repository.take_view_consented(db, take_id):
+        return AdminTakeResults(ai_results=[], coach_events=[], summary=None)
     summary = repository.take_summary(db, take_id)
     return AdminTakeResults(
         ai_results=[_ai_result(row) for row in repository.ai_results(db, take_id)],
@@ -177,6 +183,8 @@ def get_take_inputs(db: Session, take_id: uuid.UUID) -> AdminTakeInputs:
     settings = repository.take_settings(db, take_id)
     if settings is None:
         raise NonExistentTake()
+    if not repository.take_view_consented(db, take_id):
+        return AdminTakeInputs(**settings, slide_events=[], segments=[], calibration=None)
     calibration = repository.calibration(db, take_id)
     return AdminTakeInputs(
         **settings,
@@ -193,6 +201,14 @@ def export_take(db: Session, take_id: uuid.UUID) -> AdminTakeExport:
     settings = repository.take_settings(db, take_id)
     if settings is None:
         raise NonExistentTake()
+    if not repository.take_view_consented(db, take_id):
+        return AdminTakeExport(
+            take_id=take_id,
+            raw_data_consent=settings["raw_data_consent"],
+            metric_second_count=0,
+            request=None,
+            results={},
+        )
     return AdminTakeExport(
         take_id=take_id,
         raw_data_consent=settings["raw_data_consent"],
