@@ -336,9 +336,11 @@ def chat_diagnostics(
 ) -> AdminPage[AdminChatDiagnostic]:
     if (run_id is None) == (conversation_id is None):
         raise AdminChatQueryInvalid()
-    rows = repository.chat_diagnostics(
-        db, run_id=run_id, conversation_id=conversation_id, limit=limit, offset=offset
-    )
+    rows = []
+    if repository.chat_view_consented(db, run_id=run_id, conversation_id=conversation_id):
+        rows = repository.chat_diagnostics(
+            db, run_id=run_id, conversation_id=conversation_id, limit=limit, offset=offset
+        )
     items = [AdminChatDiagnostic.model_validate(row, from_attributes=True) for row in rows[:limit]]
     logger.info(
         "관리자가 대화 진단 기록을 조회했다 run=%s conversation=%s rows=%d",

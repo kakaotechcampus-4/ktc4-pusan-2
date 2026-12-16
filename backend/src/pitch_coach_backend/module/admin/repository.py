@@ -584,6 +584,17 @@ def chat_days(db: Session, since: date) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def chat_view_consented(
+    db: Session, *, run_id: uuid.UUID | None, conversation_id: uuid.UUID | None
+) -> bool:
+    stmt = select(User.chat_view_consent).join(ChatDiagnostic, ChatDiagnostic.user_id == User.id)
+    if run_id is not None:
+        stmt = stmt.where(ChatDiagnostic.run_id == run_id)
+    if conversation_id is not None:
+        stmt = stmt.where(ChatDiagnostic.conversation_id == conversation_id)
+    return bool(db.scalar(stmt.limit(1)))
+
+
 def chat_diagnostics(
     db: Session,
     *,
@@ -593,11 +604,7 @@ def chat_diagnostics(
     offset: int,
 ) -> list[ChatDiagnostic]:
     """진단 기록을 최신부터. 다음 쪽이 있는지 보려고 한 행 더 읽는다."""
-    stmt = (
-        select(ChatDiagnostic)
-        .join(User, User.id == ChatDiagnostic.user_id)
-        .where(User.chat_view_consent.is_(True))
-    )
+    stmt = select(ChatDiagnostic)
     if run_id is not None:
         stmt = stmt.where(ChatDiagnostic.run_id == run_id)
     if conversation_id is not None:
